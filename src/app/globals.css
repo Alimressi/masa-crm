@@ -1,0 +1,24 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+  --color-brand: #a3243b;
+  --color-brand-dark: #851c30;
+  --color-brand-soft: #fbecee;
+  --color-canvas: #f6f5f2;
+}
+
+body {
+  background: var(--color-canvas);
+  color: #1c1917;
+}
+
+/* Tabular figures keep columns of money aligned. */
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+::selection {
+  background: #f4c9d1;
+}

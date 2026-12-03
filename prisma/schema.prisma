@@ -1,0 +1,227 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  OWNER
+  MANAGER
+  HOST
+}
+
+enum OrderStatus {
+  OPEN
+  PAID
+  CANCELLED
+}
+
+enum OrderSource {
+  QR
+  WAITER
+  DELIVERY
+}
+
+enum ReservationStatus {
+  BOOKED
+  SEATED
+  COMPLETED
+  CANCELLED
+  NO_SHOW
+}
+
+enum LoyaltyKind {
+  EARN
+  REDEEM
+  ADJUST
+}
+
+/// A tenant. Every other row belongs to exactly one venue.
+model Venue {
+  id        String   @id @default(cuid())
+  name      String
+  slug      String   @unique
+  city      String
+  timezone  String   @default("Asia/Baku")
+  createdAt DateTime @default(now())
+
+  users        User[]
+  guests       Guest[]
+  tables       DiningTable[]
+  menuItems    MenuItem[]
+  orders       Order[]
+  reservations Reservation[]
+  loyalty      LoyaltyEntry[]
+  stockItems   StockItem[]
+  auditLogs    AuditLog[]
+}
+
+model User {
+  id           String    @id @default(cuid())
+  venueId      String
+  venue        Venue     @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  name         String
+  email        String    @unique
+  passwordHash String
+  role         Role
+  active       Boolean   @default(true)
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+
+  auditLogs AuditLog[]
+
+  @@index([venueId])
+}
+
+model Guest {
+  id        String    @id @default(cuid())
+  venueId   String
+  venue     Venue     @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  name      String
+  phone     String
+  email     String?
+  birthday  DateTime? @db.Date
+  notes     String    @default("")
+  tags      String[]  @default([])
+  createdAt DateTime  @default(now())
+
+  orders       Order[]
+  reservations Reservation[]
+  loyalty      LoyaltyEntry[]
+
+  @@unique([venueId, phone])
+  @@index([venueId, name])
+}
+
+model DiningTable {
+  id      String @id @default(cuid())
+  venueId String
+  venue   Venue  @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  label   String
+  seats   Int
+  zone    String
+
+  orders       Order[]
+  reservations Reservation[]
+
+  @@unique([venueId, label])
+}
+
+model MenuItem {
+  id       String  @id @default(cuid())
+  venueId  String
+  venue    Venue   @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  name     String
+  category String
+  /// Price in qəpik (1 AZN = 100 qəpik). Money is never stored as a float.
+  price    Int
+  active   Boolean @default(true)
+
+  orderItems OrderItem[]
+
+  @@index([venueId])
+}
+
+model Order {
+  id        String       @id @default(cuid())
+  venueId   String
+  venue     Venue        @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  guestId   String?
+  guest     Guest?       @relation(fields: [guestId], references: [id], onDelete: SetNull)
+  tableId   String?
+  table     DiningTable? @relation(fields: [tableId], references: [id], onDelete: SetNull)
+  status    OrderStatus  @default(OPEN)
+  source    OrderSource  @default(WAITER)
+  /// Total in qəpik.
+  total     Int          @default(0)
+  createdAt DateTime     @default(now())
+  closedAt  DateTime?
+
+  items   OrderItem[]
+  loyalty LoyaltyEntry[]
+
+  @@index([venueId, createdAt])
+  @@index([guestId])
+}
+
+model OrderItem {
+  id         String   @id @default(cuid())
+  orderId    String
+  order      Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  menuItemId String
+  menuItem   MenuItem @relation(fields: [menuItemId], references: [id])
+  qty        Int
+  /// Unit price in qəpik at the moment of the order.
+  price      Int
+
+  @@index([orderId])
+  @@index([menuItemId])
+}
+
+model Reservation {
+  id        String            @id @default(cuid())
+  venueId   String
+  venue     Venue             @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  guestId   String
+  guest     Guest             @relation(fields: [guestId], references: [id], onDelete: Cascade)
+  tableId   String
+  table     DiningTable       @relation(fields: [tableId], references: [id], onDelete: Cascade)
+  startsAt  DateTime
+  endsAt    DateTime
+  partySize Int
+  status    ReservationStatus @default(BOOKED)
+  note      String            @default("")
+  createdAt DateTime          @default(now())
+
+  @@index([venueId, startsAt])
+  @@index([tableId, startsAt])
+}
+
+/// Append-only points ledger: the balance is always the sum of entries.
+model LoyaltyEntry {
+  id        String      @id @default(cuid())
+  venueId   String
+  venue     Venue       @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  guestId   String
+  guest     Guest       @relation(fields: [guestId], references: [id], onDelete: Cascade)
+  orderId   String?
+  order     Order?      @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  kind      LoyaltyKind
+  points    Int
+  note      String      @default("")
+  createdAt DateTime    @default(now())
+
+  @@index([guestId])
+}
+
+model StockItem {
+  id          String   @id @default(cuid())
+  venueId     String
+  venue       Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  name        String
+  unit        String
+  /// Quantities in thousandths of a unit (grams for kg, ml for l) to avoid floats.
+  quantity    Int
+  minQuantity Int
+  updatedAt   DateTime @updatedAt
+
+  @@unique([venueId, name])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  venueId   String
+  venue     Venue    @relation(fields: [venueId], references: [id], onDelete: Cascade)
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  action    String
+  entity    String
+  entityId  String?
+  details   String   @default("")
+  createdAt DateTime @default(now())
+
+  @@index([venueId, createdAt])
+}
