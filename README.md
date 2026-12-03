@@ -14,6 +14,8 @@ A CRM built around how a restaurant actually works: who the guests are, what the
 
 ## Try it
 
+**Live demo: [masa-crm-bay.vercel.app](https://masa-crm-bay.vercel.app)**. No sign-up needed. Open it as the [owner](https://masa-crm-bay.vercel.app/demo/owner), the [manager](https://masa-crm-bay.vercel.app/demo/manager) or the [host](https://masa-crm-bay.vercel.app/demo/host?to=/reservations).
+
 The demo signs you in with one click as any of the three roles. The data is fictional: a restaurant in Baku with four months of history, generated relative to today. Change anything you like; it reloads every night.
 
 To run it on your machine you need Node.js 20.9+ and nothing else. There is no Docker, and Postgres does not have to be installed:
