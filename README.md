@@ -123,7 +123,6 @@ The app needs a PostgreSQL database and one Node.js host:
 
 ## Roadmap
 
-- Orders flow in automatically from [QR Menu](https://github.com/Alimressi/QR-menu), my table-ordering platform
 - Russian and Azerbaijani interface
 - SMS and WhatsApp campaigns for guests at risk and for birthdays
 - Restaurant chains: several venues under one owner
